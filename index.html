@@ -11,6 +11,11 @@
   </head>
   <body data-state="setup">
     <main class="app-shell">
+      <div class="session-clock" aria-label="Session elapsed time">
+        <span class="session-clock-label">SESSION</span>
+        <time id="session-time" datetime="PT0S" aria-live="off">00:00</time>
+      </div>
+
       <header class="top-bar" aria-label="Session controls">
         <button class="top-bar-button" id="reset-button" type="button">
           Reset Exercise

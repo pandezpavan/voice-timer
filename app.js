@@ -65,8 +65,11 @@ const modeFallbacks = document.querySelector('#mode-fallbacks');
 const unilateralModeButton = document.querySelector('#unilateral-mode-button');
 const bilateralModeButton = document.querySelector('#bilateral-mode-button');
 const compatibilityBanner = document.querySelector('#compatibility-banner');
+const sessionTime = document.querySelector('#session-time');
 
 let holdTimerId = null;
+let sessionClockIntervalId = null;
+let sessionStartedAt = null;
 let sessionStarted = false;
 let wakeLockSentinel = null;
 let wakeLockRequestPending = false;
@@ -130,6 +133,50 @@ function renderTranscript() {
 function render() {
   renderDashboard();
   renderTranscript();
+  renderSessionClock();
+}
+
+function renderSessionClock() {
+  const elapsedSeconds = getSessionElapsedSeconds();
+  const hours = Math.floor(elapsedSeconds / 3600);
+  const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+  const seconds = elapsedSeconds % 60;
+
+  sessionTime.textContent =
+    hours > 0
+      ? `${formatTimePart(hours)}:${formatTimePart(minutes)}:${formatTimePart(seconds)}`
+      : `${formatTimePart(Math.floor(elapsedSeconds / 60))}:${formatTimePart(seconds)}`;
+  sessionTime.dateTime = `PT${elapsedSeconds}S`;
+}
+
+function getSessionElapsedSeconds() {
+  if (sessionStartedAt === null) {
+    return 0;
+  }
+
+  return Math.floor((getMonotonicTime() - sessionStartedAt) / 1000);
+}
+
+function formatTimePart(value) {
+  return String(value).padStart(2, '0');
+}
+
+function startSessionClock() {
+  sessionStartedAt = getMonotonicTime();
+  renderSessionClock();
+
+  if (sessionClockIntervalId === null) {
+    sessionClockIntervalId = window.setInterval(renderSessionClock, 1000);
+  }
+}
+
+function resetSessionClock() {
+  if (sessionStartedAt === null) {
+    return;
+  }
+
+  sessionStartedAt = getMonotonicTime();
+  renderSessionClock();
 }
 
 function getCurrentWorkItem() {
@@ -433,6 +480,7 @@ function clearHoldTimer() {
 function beginSession() {
   welcomeOverlay.hidden = true;
   sessionStarted = true;
+  startSessionClock();
   session.mode = null;
   session.nextStepIndex = 0;
   void requestScreenWakeLock();
@@ -446,6 +494,11 @@ function startNewExercise() {
   session.nextStepIndex = 0;
   session.countdown = null;
   transitionTo(STATES.SETUP);
+}
+
+function resetSession() {
+  resetSessionClock();
+  startNewExercise();
 }
 
 function selectMode(mode) {
@@ -669,6 +722,8 @@ function handleVisibilityChange() {
     return;
   }
 
+  renderSessionClock();
+
   if (sessionStarted) {
     void requestScreenWakeLock();
   }
@@ -728,7 +783,7 @@ function handleKeyboardInput(event) {
 }
 
 startButton.addEventListener('click', beginSession);
-resetButton.addEventListener('click', startNewExercise);
+resetButton.addEventListener('click', resetSession);
 helpButton.addEventListener('click', toggleHelp);
 unilateralModeButton.addEventListener('click', () => selectMode(MODES.UNILATERAL));
 bilateralModeButton.addEventListener('click', () => selectMode(MODES.BILATERAL));
