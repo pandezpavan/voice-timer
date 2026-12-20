@@ -2,6 +2,8 @@
 
 A client-side exercise timer built with plain HTML, CSS, and vanilla JavaScript. It uses browser speech, audio, microphone, and screen wake lock APIs. No build step or external dependencies are required.
 
+Speech output prefers a feminine-sounding English voice available from the browser or operating system. Voice names and availability vary by device.
+
 ## Run locally
 
 1. Put `index.html`, `style.css`, `app.js`, and `audioVoice.js` in the same folder.

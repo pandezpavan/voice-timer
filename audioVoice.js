@@ -21,9 +21,26 @@
       keywords: ['redo', 'again']
     },
     {
-      intent: 'NEW_EXERCISE',
-      keywords: ['new exercise', 'next exercise', 'reset']
+      intent: 'NEXT_EXERCISE',
+      keywords: ['next', 'reset']
     }
+  ];
+
+  const PREFERRED_VOICE_NAMES = [
+    'ava',
+    'allison',
+    'samantha',
+    'victoria',
+    'karen',
+    'jenny',
+    'zira',
+    'aria',
+    'joanna',
+    'moira',
+    'salli',
+    'tessa',
+    'fiona',
+    'google us english'
   ];
 
   const RECOGNITION_RESTART_DELAY_MS = 250;
@@ -326,8 +343,19 @@
     speakUtterance(text) {
       return new Promise((resolve, reject) => {
         const utterance = new this.scope.SpeechSynthesisUtterance(text);
+        const voice = this.getPreferredVoice();
         let settled = false;
         let pendingSpeech;
+
+        if (voice) {
+          utterance.voice = voice;
+          utterance.lang = voice.lang;
+        } else {
+          utterance.lang = 'en-US';
+        }
+
+        utterance.rate = 0.94;
+        utterance.pitch = 1.08;
 
         const finish = (error) => {
           if (settled) {
@@ -385,6 +413,50 @@
           finish(error);
         }
       });
+    }
+
+    getPreferredVoice() {
+      if (!this.synthesis || typeof this.synthesis.getVoices !== 'function') {
+        return null;
+      }
+
+      const voices = this.synthesis.getVoices();
+      const englishVoices = voices.filter((voice) =>
+        voice.lang.toLowerCase().startsWith('en')
+      );
+      const usEnglishVoices = englishVoices.filter((voice) =>
+        voice.lang.toLowerCase().startsWith('en-us')
+      );
+      let availableVoices = voices;
+
+      if (englishVoices.length > 0) {
+        availableVoices = englishVoices;
+      }
+
+      if (usEnglishVoices.length > 0) {
+        availableVoices = usEnglishVoices;
+      }
+
+      for (const preferredName of PREFERRED_VOICE_NAMES) {
+        const preferredVoice = availableVoices.find((voice) => {
+          const voiceName = voice.name.toLowerCase();
+          const nameParts = voiceName.split(/[^a-z0-9]+/);
+
+          return preferredName.includes(' ')
+            ? voiceName.includes(preferredName)
+            : nameParts.includes(preferredName);
+        });
+
+        if (preferredVoice) {
+          return preferredVoice;
+        }
+      }
+
+      return (
+        availableVoices.find((voice) => voice.default) ||
+        availableVoices[0] ||
+        null
+      );
     }
 
     getSpeechSafetyTimeout(text) {

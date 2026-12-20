@@ -207,7 +207,7 @@ function getDashboardPrompt(workItem) {
     return Number.isInteger(session.countdown) ? 'Hold steady.' : 'Preparing your hold.';
   }
 
-  return 'Say “new exercise” or a mode to start again.';
+  return 'Say “next” or a mode to start again.';
 }
 
 function getWaitingPrompt(workItem) {
@@ -259,7 +259,7 @@ function getConfirmationPrompt() {
 }
 
 function getCompletionPrompt() {
-  return 'Exercise complete! Say new exercise to start another.';
+  return 'Exercise complete! Say next to start another.';
 }
 
 function isCurrentTransition(transitionId) {
@@ -521,7 +521,7 @@ function handleVoiceIntents(intents, transcript = '') {
   }
 
   if (session.state === STATES.WAITING) {
-    if (intents.includes('NEW_EXERCISE')) {
+    if (intents.includes('NEXT_EXERCISE')) {
       startNewExercise();
       return;
     }
@@ -540,7 +540,7 @@ function handleVoiceIntents(intents, transcript = '') {
   }
 
   if (session.state === STATES.COMPLETE) {
-    if (intents.includes('NEW_EXERCISE')) {
+    if (intents.includes('NEXT_EXERCISE')) {
       startNewExercise();
       return;
     }
