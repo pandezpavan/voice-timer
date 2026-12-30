@@ -88,11 +88,16 @@ button:focus-visible,
 
 .top-bar {
   position: absolute;
-  z-index: 2;
+  z-index: 21;
   top: 1.25rem;
   right: 1.5rem;
   display: flex;
   gap: 0.6rem;
+}
+
+body[data-session-started="false"] #reset-button,
+body[data-session-started="false"] #help-button {
+  display: none;
 }
 
 .top-bar-button {
@@ -104,6 +109,11 @@ button:focus-visible,
   cursor: pointer;
   font-size: 0.9rem;
   transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.top-bar-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .top-bar-button:hover {
@@ -211,7 +221,8 @@ button:focus-visible,
   box-shadow: 0 0 0.55rem rgb(100 230 163 / 75%);
 }
 
-.microphone-status[data-status="muted"] .status-indicator {
+.microphone-status[data-status="muted"] .status-indicator,
+.microphone-status[data-status="off"] .status-indicator {
   background: #aeb8c2;
 }
 
@@ -251,17 +262,20 @@ button:focus-visible,
   display: none;
 }
 
-.mode-fallbacks {
+.exercise-controls {
   position: fixed;
   z-index: 5;
   bottom: 4.25rem;
   left: 50%;
   display: flex;
+  width: min(100% - 2rem, 40rem);
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
   transform: translateX(-50%);
 }
 
-.mode-fallbacks[hidden] {
+.exercise-controls[hidden] {
   display: none;
 }
 
@@ -398,19 +412,28 @@ button:focus-visible,
   .top-bar {
     top: 0.8rem;
     right: 0.8rem;
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+
+  #voice-toggle {
+    grid-column: 1 / -1;
+    justify-self: end;
   }
 
   .dashboard {
+    padding-top: 8rem;
+    padding-bottom: 8rem;
     padding-right: 1rem;
     padding-left: 1rem;
   }
 
   .compatibility-banner {
-    top: 3.8rem;
+    top: 7rem;
     font-size: 0.75rem;
   }
 
-  .mode-fallbacks {
+  .exercise-controls {
     gap: 0.5rem;
   }
 

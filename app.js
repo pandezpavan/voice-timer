@@ -4,9 +4,11 @@ const VOICE_DUPLICATE_WINDOW_MS = 1500;
 const GO_TRIGGER_DEBOUNCE_MS = 750;
 
 const VOICE_UNAVAILABLE_MESSAGE =
-  'Voice input unavailable in this browser — tap screen or press Spacebar to control';
+  'Voice input unavailable in this browser. Use the on-screen controls.';
 const WAKE_LOCK_UNAVAILABLE_MESSAGE =
   'Screen wake lock unavailable. Keep this tab visible during sessions.';
+const MICROPHONE_STOP_FAILED_MESSAGE =
+  'Could not stop the microphone. Close this tab to release it.';
 
 const STATES = Object.freeze({
   SETUP: 'SETUP',
@@ -43,6 +45,7 @@ const session = {
   nextStepIndex: 0,
   countdown: null,
   transitionId: 0,
+  voiceFeedback: null,
   microphoneStatus: 'Muted',
   lastPhrase: 'No phrase heard yet'
 };
@@ -58,22 +61,31 @@ const microphoneStatusContainer = document.querySelector('.microphone-status');
 const lastPhrase = document.querySelector('#last-phrase');
 const welcomeOverlay = document.querySelector('#welcome-overlay');
 const startButton = document.querySelector('#start-button');
+const voiceToggle = document.querySelector('#voice-toggle');
 const resetButton = document.querySelector('#reset-button');
 const helpButton = document.querySelector('#help-button');
 const commandHelp = document.querySelector('#command-help');
-const modeFallbacks = document.querySelector('#mode-fallbacks');
+const exerciseControls = document.querySelector('#exercise-controls');
 const unilateralModeButton = document.querySelector('#unilateral-mode-button');
 const bilateralModeButton = document.querySelector('#bilateral-mode-button');
+const confirmButton = document.querySelector('#confirm-button');
+const cancelButton = document.querySelector('#cancel-button');
+const holdButton = document.querySelector('#hold-button');
+const redoButton = document.querySelector('#redo-button');
+const nextButton = document.querySelector('#next-button');
 const compatibilityBanner = document.querySelector('#compatibility-banner');
 const sessionTime = document.querySelector('#session-time');
 
 let holdTimerId = null;
 let sessionClockIntervalId = null;
 let sessionStartedAt = null;
+let voiceFeedbackId = 0;
+let voiceToggleId = 0;
 let sessionStarted = false;
 let wakeLockSentinel = null;
 let wakeLockRequestPending = false;
 let wakeLockUnavailable = false;
+let microphoneStopFailed = false;
 let lastVoicePhrase = '';
 let lastVoicePhraseAt = Number.NEGATIVE_INFINITY;
 const lastAcceptedTriggerAt = {
@@ -93,12 +105,20 @@ const audioVoice = new window.AudioVoiceController({
   onIntent(intents, transcript) {
     handleVoiceIntents(intents, transcript);
   },
+  onUnrecognized(transcript) {
+    handleUnrecognizedVoice(transcript);
+  },
   onError(error) {
     handleAudioError(error);
   }
 });
 
-let voiceInputAvailable = audioVoice.isSpeechRecognitionSupported();
+const voiceInputAvailable = audioVoice.isSpeechRecognitionSupported();
+let voiceEnabled = true;
+
+function voiceCommandsAvailable() {
+  return voiceEnabled && voiceInputAvailable;
+}
 
 function renderDashboard() {
   const workItem = getCurrentWorkItem();
@@ -116,18 +136,43 @@ function renderDashboard() {
   dashboardPrompt.textContent = prompt;
   countdown.hidden = !showCountdown;
   countdown.textContent = showCountdown ? String(session.countdown) : '';
-  modeFallbacks.hidden =
-    voiceInputAvailable || session.state !== STATES.SETUP || !welcomeOverlay.hidden;
+  renderExerciseControls();
   dashboard.setAttribute(
     'aria-label',
     `${STATE_LABELS[session.state]}. ${currentLeg}. ${currentProgress}. ${prompt}`
   );
 }
 
+function renderExerciseControls() {
+  const isSetup = session.state === STATES.SETUP;
+  const isConfirm = session.state === STATES.CONFIRM;
+  const isWaiting = session.state === STATES.WAITING;
+
+  exerciseControls.hidden = !sessionStarted;
+  unilateralModeButton.hidden = !isSetup;
+  bilateralModeButton.hidden = !isSetup;
+  confirmButton.hidden = !isConfirm;
+  cancelButton.hidden = !isConfirm;
+  holdButton.hidden = !isWaiting;
+  redoButton.hidden = !isWaiting;
+  redoButton.disabled = session.nextStepIndex === 0;
+  nextButton.hidden = isSetup || isConfirm;
+}
+
 function renderTranscript() {
-  microphoneStatus.textContent = session.microphoneStatus;
-  microphoneStatusContainer.dataset.status = session.microphoneStatus.toLowerCase();
+  let status = session.microphoneStatus;
+
+  if (!voiceEnabled) {
+    status = microphoneStopFailed ? 'Stop failed' : 'Off';
+  } else if (!voiceInputAvailable) {
+    status = 'Unavailable';
+  }
+
+  microphoneStatus.textContent = status;
+  microphoneStatusContainer.dataset.status = status.toLowerCase();
   lastPhrase.textContent = session.lastPhrase;
+  voiceToggle.textContent = voiceEnabled ? 'Voice: On' : 'Voice: Off';
+  voiceToggle.setAttribute('aria-pressed', String(voiceEnabled));
 }
 
 function render() {
@@ -168,15 +213,6 @@ function startSessionClock() {
   if (sessionClockIntervalId === null) {
     sessionClockIntervalId = window.setInterval(renderSessionClock, 1000);
   }
-}
-
-function resetSessionClock() {
-  if (sessionStartedAt === null) {
-    return;
-  }
-
-  sessionStartedAt = getMonotonicTime();
-  renderSessionClock();
 }
 
 function getCurrentWorkItem() {
@@ -238,23 +274,33 @@ function getCurrentProgress(workItem) {
 }
 
 function getDashboardPrompt(workItem) {
+  if (session.voiceFeedback) {
+    return session.voiceFeedback;
+  }
+
   if (session.state === STATES.SETUP) {
-    return 'Say “unilateral” or “bilateral” to begin.';
+    return voiceCommandsAvailable()
+      ? 'Say “unilateral” or “bilateral”, or choose a button.'
+      : 'Choose unilateral or bilateral to begin.';
   }
 
   if (session.state === STATES.CONFIRM) {
-    return 'Say “yes” to confirm or “no” to cancel.';
+    return voiceCommandsAvailable()
+      ? 'Say “yes” to confirm or “no” to cancel, or use the buttons.'
+      : 'Confirm or cancel using the buttons.';
   }
 
   if (session.state === STATES.WAITING) {
-    return `${getWaitingPrompt(workItem)} Tap anywhere or press Space to start.`;
+    return `${getWaitingPrompt(workItem)} Tap the screen or use Start Hold.`;
   }
 
   if (session.state === STATES.HOLDING) {
     return Number.isInteger(session.countdown) ? 'Hold steady.' : 'Preparing your hold.';
   }
 
-  return 'Say “next” or a mode to start again.';
+  return voiceCommandsAvailable()
+    ? 'Say “next” or use Next Exercise to start again.'
+    : 'Use Next Exercise to start again.';
 }
 
 function getWaitingPrompt(workItem) {
@@ -263,7 +309,7 @@ function getWaitingPrompt(workItem) {
   }
 
   if (session.mode === MODES.BILATERAL) {
-    return `${workItem.spokenLeg}, rep ${workItem.rep}. Say go when ready.`;
+    return `${workItem.spokenLeg}, rep ${workItem.rep}.${voiceCommandsAvailable() ? ' Say go when ready.' : ''}`;
   }
 
   const previousWorkItem = getWorkItemAt(session.nextStepIndex - 1);
@@ -272,7 +318,7 @@ function getWaitingPrompt(workItem) {
       ? `Switch to ${workItem.spokenLeg.toLowerCase()}`
       : workItem.spokenLeg;
 
-  return `${legPrompt}, rep ${workItem.rep}. Say go when ready.`;
+  return `${legPrompt}, rep ${workItem.rep}.${voiceCommandsAvailable() ? ' Say go when ready.' : ''}`;
 }
 
 function getWorkItemAt(stepIndex) {
@@ -294,7 +340,9 @@ function getTotalSteps() {
 }
 
 function getSetupPrompt() {
-  return 'Ready. Say unilateral or bilateral to begin.';
+  return voiceInputAvailable
+    ? 'Ready. Say unilateral or bilateral to begin.'
+    : 'Ready. Choose unilateral or bilateral to begin.';
 }
 
 function getConfirmationPrompt() {
@@ -306,7 +354,9 @@ function getConfirmationPrompt() {
 }
 
 function getCompletionPrompt() {
-  return 'Exercise complete! Say next to start another.';
+  return voiceInputAvailable
+    ? 'Exercise complete! Say next to start another.'
+    : 'Exercise complete! Use Next Exercise to start another.';
 }
 
 function isCurrentTransition(transitionId) {
@@ -318,6 +368,8 @@ function transitionTo(nextState) {
   session.transitionId += 1;
   session.state = nextState;
   session.countdown = null;
+  session.voiceFeedback = null;
+  voiceFeedbackId += 1;
   const transitionId = session.transitionId;
 
   renderDashboard();
@@ -367,7 +419,7 @@ async function speakAndListen(text, transitionId) {
     }
   }
 
-  if (isCurrentTransition(transitionId)) {
+  if (isCurrentTransition(transitionId) && voiceInputAvailable) {
     audioVoice.startListening();
   }
 }
@@ -480,6 +532,7 @@ function clearHoldTimer() {
 function beginSession() {
   welcomeOverlay.hidden = true;
   sessionStarted = true;
+  document.body.dataset.sessionStarted = 'true';
   startSessionClock();
   session.mode = null;
   session.nextStepIndex = 0;
@@ -496,15 +549,19 @@ function startNewExercise() {
   transitionTo(STATES.SETUP);
 }
 
-function resetSession() {
-  resetSessionClock();
-  startNewExercise();
-}
-
 function selectMode(mode) {
   session.mode = mode;
   session.nextStepIndex = 0;
   transitionTo(STATES.CONFIRM);
+}
+
+function redoRep() {
+  if (session.state !== STATES.WAITING) {
+    return;
+  }
+
+  session.nextStepIndex = Math.max(0, session.nextStepIndex - 1);
+  transitionTo(STATES.WAITING);
 }
 
 function beginHold(source = 'voice') {
@@ -544,6 +601,10 @@ function confirmMode(source = 'voice') {
 }
 
 function handleVoiceIntents(intents, transcript = '') {
+  if (!voiceEnabled) {
+    return;
+  }
+
   if (isDuplicateVoiceEvent(intents, transcript)) {
     return;
   }
@@ -553,6 +614,8 @@ function handleVoiceIntents(intents, transcript = '') {
 
     if (mode) {
       selectMode(mode);
+    } else {
+      announceVoiceFeedback();
     }
 
     return;
@@ -568,6 +631,8 @@ function handleVoiceIntents(intents, transcript = '') {
 
     if (intents.includes('CONFIRM_OR_GO')) {
       confirmMode('voice');
+    } else {
+      announceVoiceFeedback();
     }
 
     return;
@@ -580,13 +645,14 @@ function handleVoiceIntents(intents, transcript = '') {
     }
 
     if (intents.includes('REDO')) {
-      session.nextStepIndex = Math.max(0, session.nextStepIndex - 1);
-      transitionTo(STATES.WAITING);
+      redoRep();
       return;
     }
 
     if (intents.includes('CONFIRM_OR_GO')) {
       beginHold('voice');
+    } else {
+      announceVoiceFeedback();
     }
 
     return;
@@ -602,8 +668,63 @@ function handleVoiceIntents(intents, transcript = '') {
 
     if (mode) {
       selectMode(mode);
+    } else {
+      announceVoiceFeedback();
     }
   }
+}
+
+function handleUnrecognizedVoice(transcript) {
+  if (!voiceEnabled || isDuplicateVoiceEvent([], transcript)) {
+    return;
+  }
+
+  announceVoiceFeedback();
+}
+
+function announceVoiceFeedback() {
+  const feedback = getVoiceFeedback();
+
+  if (!feedback) {
+    return;
+  }
+
+  session.voiceFeedback = feedback;
+  const feedbackId = ++voiceFeedbackId;
+  const transitionId = session.transitionId;
+  renderDashboard();
+
+  void audioVoice.speak(feedback)
+    .catch(handleAudioError)
+    .finally(() => {
+      if (
+        isCurrentTransition(transitionId) &&
+        voiceFeedbackId === feedbackId
+      ) {
+        session.voiceFeedback = null;
+        renderDashboard();
+      }
+    });
+}
+
+function getVoiceFeedback() {
+  if (session.state === STATES.SETUP) {
+    return "I didn't catch that. Say unilateral or bilateral to begin.";
+  }
+
+  if (session.state === STATES.CONFIRM) {
+    return "I didn't catch that. Say yes to confirm or no to cancel.";
+  }
+
+  if (session.state === STATES.WAITING) {
+    return "I didn't catch that. Say go when ready, or say redo or next.";
+  }
+
+  if (session.state === STATES.COMPLETE) {
+    return "I didn't catch that. Say next, unilateral, or bilateral to start again.";
+  }
+
+  return null;
 }
 
 function getRequestedMode(intents) {
@@ -655,6 +776,10 @@ function renderCompatibilityBanner() {
 
   if (wakeLockUnavailable) {
     messages.push(WAKE_LOCK_UNAVAILABLE_MESSAGE);
+  }
+
+  if (microphoneStopFailed) {
+    messages.push(MICROPHONE_STOP_FAILED_MESSAGE);
   }
 
   compatibilityBanner.textContent = messages.join(' ');
@@ -735,14 +860,40 @@ function handleManualDashboardActivation() {
     return;
   }
 
-  if (!voiceInputAvailable && session.state === STATES.CONFIRM) {
+  if (!voiceCommandsAvailable() && session.state === STATES.CONFIRM) {
     confirmMode('manual');
     return;
   }
 
-  if (!voiceInputAvailable && session.state === STATES.COMPLETE) {
+  if (!voiceCommandsAvailable() && session.state === STATES.COMPLETE) {
     startNewExercise();
   }
+}
+
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  const toggleId = ++voiceToggleId;
+  microphoneStopFailed = false;
+  session.voiceFeedback = null;
+  voiceFeedbackId += 1;
+  void audioVoice.setVoiceEnabled(voiceEnabled).catch((error) => {
+    if (toggleId !== voiceToggleId) {
+      return;
+    }
+
+    microphoneStopFailed = !voiceEnabled;
+    handleAudioError(error);
+    renderCompatibilityBanner();
+    renderTranscript();
+  });
+
+  if (voiceCommandsAvailable() && sessionStarted && session.state !== STATES.HOLDING) {
+    audioVoice.startListening();
+  }
+
+  renderDashboard();
+  renderTranscript();
+  renderCompatibilityBanner();
 }
 
 function toggleHelp() {
@@ -772,7 +923,7 @@ function handleKeyboardInput(event) {
 
   if (
     session.state !== STATES.WAITING &&
-    (voiceInputAvailable ||
+    (voiceCommandsAvailable() ||
       (session.state !== STATES.CONFIRM && session.state !== STATES.COMPLETE))
   ) {
     return;
@@ -783,10 +934,16 @@ function handleKeyboardInput(event) {
 }
 
 startButton.addEventListener('click', beginSession);
-resetButton.addEventListener('click', resetSession);
+voiceToggle.addEventListener('click', toggleVoice);
+resetButton.addEventListener('click', startNewExercise);
 helpButton.addEventListener('click', toggleHelp);
 unilateralModeButton.addEventListener('click', () => selectMode(MODES.UNILATERAL));
 bilateralModeButton.addEventListener('click', () => selectMode(MODES.BILATERAL));
+confirmButton.addEventListener('click', () => confirmMode('manual'));
+cancelButton.addEventListener('click', startNewExercise);
+holdButton.addEventListener('click', () => beginHold('manual'));
+redoButton.addEventListener('click', redoRep);
+nextButton.addEventListener('click', startNewExercise);
 dashboard.addEventListener('click', handleManualDashboardActivation);
 document.addEventListener('keydown', handleKeyboardInput);
 document.addEventListener('visibilitychange', handleVisibilityChange);

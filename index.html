@@ -9,7 +9,7 @@
     <script src="audioVoice.js" defer></script>
     <script src="app.js" defer></script>
   </head>
-  <body data-state="setup">
+  <body data-state="setup" data-session-started="false">
     <main class="app-shell">
       <div class="session-clock" aria-label="Session elapsed time">
         <span class="session-clock-label">SESSION</span>
@@ -17,6 +17,9 @@
       </div>
 
       <header class="top-bar" aria-label="Session controls">
+        <button class="top-bar-button" id="voice-toggle" type="button" aria-pressed="true">
+          Voice: On
+        </button>
         <button class="top-bar-button" id="reset-button" type="button">
           Reset Exercise
         </button>
@@ -63,12 +66,27 @@
       </footer>
     </main>
 
-    <div class="mode-fallbacks" id="mode-fallbacks" aria-label="Choose exercise mode" hidden>
+    <div class="exercise-controls" id="exercise-controls" role="group" aria-label="Exercise controls" hidden>
       <button class="mode-fallback-button" id="unilateral-mode-button" type="button">
         Unilateral
       </button>
       <button class="mode-fallback-button" id="bilateral-mode-button" type="button">
         Bilateral
+      </button>
+      <button class="mode-fallback-button" id="confirm-button" type="button" hidden>
+        Confirm
+      </button>
+      <button class="mode-fallback-button" id="cancel-button" type="button" hidden>
+        Cancel
+      </button>
+      <button class="mode-fallback-button" id="hold-button" type="button" hidden>
+        Start Hold
+      </button>
+      <button class="mode-fallback-button" id="redo-button" type="button" hidden>
+        Redo Rep
+      </button>
+      <button class="mode-fallback-button" id="next-button" type="button" hidden>
+        Next Exercise
       </button>
     </div>
 

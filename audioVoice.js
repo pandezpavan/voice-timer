@@ -54,6 +54,7 @@
       this.onStatus = callbacks.onStatus || (() => {});
       this.onTranscript = callbacks.onTranscript || (() => {});
       this.onIntent = callbacks.onIntent || (() => {});
+      this.onUnrecognized = callbacks.onUnrecognized || (() => {});
       this.onError = callbacks.onError || (() => {});
 
       this.audioContext = null;
@@ -61,6 +62,8 @@
       this.currentSpeech = null;
       this.recognition = null;
       this.recognitionError = null;
+      this.voiceEnabled = true;
+      this.voiceGeneration = 0;
       this.listeningEnabled = false;
       this.recognitionStarting = false;
       this.recognitionRunning = false;
@@ -140,16 +143,25 @@
         throw new TypeError('Speech text must be a non-empty string.');
       }
 
+      if (!this.voiceEnabled) {
+        return;
+      }
+
       if (!this.synthesis || typeof this.scope.SpeechSynthesisUtterance !== 'function') {
         throw new Error('Speech synthesis is not supported in this browser.');
       }
 
+      const voiceGeneration = this.voiceGeneration;
       const pauseReason = Symbol('speech');
       let microphoneStopped = false;
 
       try {
         await this.pauseListening(pauseReason);
         microphoneStopped = true;
+        if (!this.voiceEnabled || voiceGeneration !== this.voiceGeneration) {
+          return;
+        }
+
         this.cancelSpeech();
         await this.speakUtterance(text.trim());
       } finally {
@@ -160,6 +172,10 @@
     }
 
     startListening() {
+      if (!this.voiceEnabled) {
+        return false;
+      }
+
       this.listeningEnabled = true;
 
       if (!this.recognition) {
@@ -174,6 +190,24 @@
 
       this.startRecognition();
       return true;
+    }
+
+    setVoiceEnabled(enabled) {
+      if (this.voiceEnabled === enabled) {
+        return Promise.resolve();
+      }
+
+      this.voiceEnabled = enabled;
+      this.voiceGeneration += 1;
+
+      if (enabled) {
+        return Promise.resolve();
+      }
+
+      this.listeningEnabled = false;
+      this.clearRestartTimer();
+      this.cancelSpeech();
+      return this.stopRecognition();
     }
 
     pauseListening(reason = 'user') {
@@ -579,8 +613,11 @@
 
           if (intents.length > 0) {
             this.onIntent(intents, transcript);
-            return;
+          } else {
+            this.onUnrecognized(transcript);
           }
+
+          return;
         }
       }
     }
@@ -654,6 +691,7 @@
 
     shouldListen() {
       return (
+        this.voiceEnabled &&
         this.listeningEnabled &&
         this.pauseReasons.size === 0 &&
         this.holdToken === null &&
