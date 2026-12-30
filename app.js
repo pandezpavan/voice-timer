@@ -61,6 +61,8 @@ const microphoneStatusContainer = document.querySelector('.microphone-status');
 const lastPhrase = document.querySelector('#last-phrase');
 const welcomeOverlay = document.querySelector('#welcome-overlay');
 const startButton = document.querySelector('#start-button');
+const welcomeUnilateralButton = document.querySelector('#welcome-unilateral-button');
+const welcomeBilateralButton = document.querySelector('#welcome-bilateral-button');
 const voiceToggle = document.querySelector('#voice-toggle');
 const resetButton = document.querySelector('#reset-button');
 const helpButton = document.querySelector('#help-button');
@@ -90,6 +92,8 @@ let lastVoicePhrase = '';
 let lastVoicePhraseAt = Number.NEGATIVE_INFINITY;
 const lastAcceptedTriggerAt = {
   manual: Number.NEGATIVE_INFINITY,
+  manualConfirm: Number.NEGATIVE_INFINITY,
+  manualHold: Number.NEGATIVE_INFINITY,
   voice: Number.NEGATIVE_INFINITY
 };
 
@@ -555,6 +559,11 @@ function selectMode(mode) {
   transitionTo(STATES.CONFIRM);
 }
 
+function startWithMode(mode) {
+  beginSession();
+  selectMode(mode);
+}
+
 function redoRep() {
   if (session.state !== STATES.WAITING) {
     return;
@@ -934,14 +943,16 @@ function handleKeyboardInput(event) {
 }
 
 startButton.addEventListener('click', beginSession);
+welcomeUnilateralButton.addEventListener('click', () => startWithMode(MODES.UNILATERAL));
+welcomeBilateralButton.addEventListener('click', () => startWithMode(MODES.BILATERAL));
 voiceToggle.addEventListener('click', toggleVoice);
 resetButton.addEventListener('click', startNewExercise);
 helpButton.addEventListener('click', toggleHelp);
 unilateralModeButton.addEventListener('click', () => selectMode(MODES.UNILATERAL));
 bilateralModeButton.addEventListener('click', () => selectMode(MODES.BILATERAL));
-confirmButton.addEventListener('click', () => confirmMode('manual'));
+confirmButton.addEventListener('click', () => confirmMode('manualConfirm'));
 cancelButton.addEventListener('click', startNewExercise);
-holdButton.addEventListener('click', () => beginHold('manual'));
+holdButton.addEventListener('click', () => beginHold('manualHold'));
 redoButton.addEventListener('click', redoRep);
 nextButton.addEventListener('click', startNewExercise);
 dashboard.addEventListener('click', handleManualDashboardActivation);

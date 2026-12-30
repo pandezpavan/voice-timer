@@ -20,3 +20,5 @@ Stop the server with `Ctrl+C`. `localhost` is treated as a secure context by mod
 4. Open the published Pages URL after deployment completes.
 
 GitHub Pages serves the site over HTTPS. Mobile browsers require HTTPS for microphone and Screen Wake Lock permissions. Browser support for SpeechRecognition varies. On-screen buttons provide exercise mode selection, confirmation, hold, redo, and next exercise controls, with or without voice. Screen taps and the Spacebar can also start a hold.
+
+When updating JavaScript or CSS, change the asset version in `index.html` so browsers do not mix the updated page with cached older files.

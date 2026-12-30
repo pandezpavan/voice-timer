@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#263341">
     <title>Physiotherapy Exercise Timer</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="audioVoice.js" defer></script>
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="style.css?v=20261230-2">
+    <script src="audioVoice.js?v=20261230-2" defer></script>
+    <script src="app.js?v=20261230-2" defer></script>
   </head>
   <body data-state="setup" data-session-started="false">
     <main class="app-shell">
@@ -53,6 +53,30 @@
         </div>
       </section>
 
+      <div class="exercise-controls" id="exercise-controls" role="group" aria-label="Exercise controls" hidden>
+        <button class="exercise-button" id="unilateral-mode-button" type="button">
+          Unilateral
+        </button>
+        <button class="exercise-button" id="bilateral-mode-button" type="button">
+          Bilateral
+        </button>
+        <button class="exercise-button" id="confirm-button" type="button" hidden>
+          Confirm
+        </button>
+        <button class="exercise-button" id="cancel-button" type="button" hidden>
+          Cancel
+        </button>
+        <button class="exercise-button" id="hold-button" type="button" hidden>
+          Start Hold
+        </button>
+        <button class="exercise-button" id="redo-button" type="button" hidden>
+          Redo Rep
+        </button>
+        <button class="exercise-button" id="next-button" type="button" hidden>
+          Next Exercise
+        </button>
+      </div>
+
       <footer class="transcript-strip" aria-label="Microphone and transcript status">
         <span class="microphone-status">
           <span class="status-indicator" aria-hidden="true"></span>
@@ -65,30 +89,6 @@
         </span>
       </footer>
     </main>
-
-    <div class="exercise-controls" id="exercise-controls" role="group" aria-label="Exercise controls" hidden>
-      <button class="mode-fallback-button" id="unilateral-mode-button" type="button">
-        Unilateral
-      </button>
-      <button class="mode-fallback-button" id="bilateral-mode-button" type="button">
-        Bilateral
-      </button>
-      <button class="mode-fallback-button" id="confirm-button" type="button" hidden>
-        Confirm
-      </button>
-      <button class="mode-fallback-button" id="cancel-button" type="button" hidden>
-        Cancel
-      </button>
-      <button class="mode-fallback-button" id="hold-button" type="button" hidden>
-        Start Hold
-      </button>
-      <button class="mode-fallback-button" id="redo-button" type="button" hidden>
-        Redo Rep
-      </button>
-      <button class="mode-fallback-button" id="next-button" type="button" hidden>
-        Next Exercise
-      </button>
-    </div>
 
     <aside class="compatibility-banner" id="compatibility-banner" role="status" hidden></aside>
 
@@ -144,6 +144,15 @@
         <button class="start-button" id="start-button" type="button">
           Start Session
         </button>
+        <p class="welcome-mode-label">Or start with an exercise</p>
+        <div class="welcome-modes" role="group" aria-label="Start with an exercise">
+          <button class="exercise-button" id="welcome-unilateral-button" type="button">
+            Unilateral
+          </button>
+          <button class="exercise-button" id="welcome-bilateral-button" type="button">
+            Bilateral
+          </button>
+        </div>
       </div>
     </section>
   </body>

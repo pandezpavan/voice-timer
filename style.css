@@ -53,10 +53,10 @@ button:focus-visible,
 }
 
 .app-shell {
-  display: grid;
+  display: flex;
   min-height: 100vh;
   min-height: 100svh;
-  grid-template-rows: 1fr auto;
+  flex-direction: column;
 }
 
 .session-clock {
@@ -129,9 +129,9 @@ body[data-session-started="false"] #help-button {
 
 .dashboard {
   display: grid;
-  min-height: 0;
+  flex: 1 0 auto;
   place-items: center;
-  padding: 6rem 1.5rem 5.5rem;
+  padding: 6rem 1.5rem 2rem;
   cursor: pointer;
   text-align: center;
   -webkit-tap-highlight-color: transparent;
@@ -187,10 +187,6 @@ body[data-session-started="false"] #help-button {
 }
 
 .transcript-strip {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
   display: flex;
   min-height: 3.5rem;
   align-items: center;
@@ -263,34 +259,35 @@ body[data-session-started="false"] #help-button {
 }
 
 .exercise-controls {
-  position: fixed;
-  z-index: 5;
-  bottom: 4.25rem;
-  left: 50%;
   display: flex;
-  width: min(100% - 2rem, 40rem);
+  width: 100%;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
-  transform: translateX(-50%);
+  padding: 0 1rem 1rem;
 }
 
 .exercise-controls[hidden] {
   display: none;
 }
 
-.mode-fallback-button {
+.exercise-button {
   min-height: 3rem;
   padding: 0.65rem 1.1rem;
-  border: 1px solid rgb(255 255 255 / 45%);
+  border: 1px solid rgb(255 255 255 / 75%);
   border-radius: 0.7rem;
-  background: rgb(0 0 0 / 20%);
+  background: rgb(0 0 0 / 40%);
   cursor: pointer;
   font-weight: 700;
 }
 
-.mode-fallback-button:hover {
-  background: rgb(0 0 0 / 34%);
+.exercise-button:hover {
+  background: rgb(0 0 0 / 55%);
+}
+
+.exercise-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .compatibility-banner {
@@ -348,6 +345,7 @@ body[data-session-started="false"] #help-button {
   inset: 0;
   display: grid;
   place-items: center;
+  overflow-y: auto;
   padding: 2rem;
   background: #202c38;
   text-align: center;
@@ -376,10 +374,23 @@ body[data-session-started="false"] #help-button {
   line-height: 1.05;
 }
 
-.welcome-content > p:not(.welcome-eyebrow) {
+.welcome-content > p:not(.welcome-eyebrow):not(.welcome-mode-label) {
   margin: 1rem 0 2rem;
   color: var(--muted-color);
   font-size: clamp(1rem, 2.6vw, 1.35rem);
+}
+
+.welcome-content > .welcome-mode-label {
+  margin: 1.5rem 0 0.75rem;
+  color: var(--muted-color);
+  font-size: 0.95rem;
+}
+
+.welcome-modes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 .start-button {
@@ -423,7 +434,6 @@ body[data-session-started="false"] #help-button {
 
   .dashboard {
     padding-top: 8rem;
-    padding-bottom: 8rem;
     padding-right: 1rem;
     padding-left: 1rem;
   }
@@ -437,7 +447,7 @@ body[data-session-started="false"] #help-button {
     gap: 0.5rem;
   }
 
-  .mode-fallback-button {
+  .exercise-button {
     min-height: 2.75rem;
     padding-right: 0.85rem;
     padding-left: 0.85rem;
